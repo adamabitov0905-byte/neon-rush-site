@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neon Rush — лидерборд</title>
+<style>
+  :root {
+    --bg: #07070f; --panel: rgba(18,18,34,.78); --line: rgba(120,90,255,.28);
+    --text: #e9e9f5; --muted: #8f8fb0; --neon: #7c5cff; --cyan: #22d3ee; --pink: #ff3d81;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(900px 500px at 15% -10%, rgba(124,92,255,.22), transparent 60%),
+      radial-gradient(700px 400px at 90% 10%, rgba(34,211,238,.14), transparent 60%),
+      var(--bg);
+    color: var(--text); font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    padding: 28px 18px 48px;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+  h1 {
+    margin: 0; font-size: clamp(28px, 5vw, 46px); letter-spacing: .12em; text-transform: uppercase;
+    background: linear-gradient(92deg, var(--cyan), var(--neon) 45%, var(--pink));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 18px rgba(124,92,255,.45));
+  }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--panel); font-size: 13px; color: var(--muted);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 10px #22c55e; }
+  .grid { display: grid; grid-template-columns: 1.35fr .95fr; gap: 18px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px;
+    backdrop-filter: blur(10px); box-shadow: 0 18px 60px rgba(0,0,0,.45);
+  }
+  .card h2 { margin: 0 0 12px; font-size: 14px; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .hud { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .pill { padding: 8px 14px; border-radius: 12px; border: 1px solid var(--line); background: rgba(10,10,22,.7); font-variant-numeric: tabular-nums; }
+  .pill b { color: var(--cyan); font-size: 18px; }
+  input[type="text"] {
+    flex: 1 1 160px; min-width: 140px; padding: 10px 12px; border-radius: 12px;
+    border: 1px solid var(--line); background: rgba(10,10,22,.8); color: var(--text); outline: none; font-size: 14px;
+  }
+  input[type="text"]:focus { border-color: var(--neon); box-shadow: 0 0 0 3px rgba(124,92,255,.18); }
+  button {
+    padding: 10px 18px; border-radius: 12px; border: 0; cursor: pointer; font-weight: 700;
+    letter-spacing: .04em; color: #0b0b16; background: linear-gradient(120deg, var(--cyan), var(--neon));
+    transition: transform .12s ease, filter .12s ease;
+  }
+  button:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.08); }
+  button:disabled { opacity: .45; cursor: default; }
+  #field {
+    position: relative; height: 360px; border-radius: 16px; overflow: hidden; border: 1px solid var(--line);
+    background:
+      linear-gradient(rgba(124,92,255,.07) 1px, transparent 1px) 0 0 / 100% 36px,
+      linear-gradient(90deg, rgba(124,92,255,.07) 1px, transparent 1px) 0 0 / 36px 100%,
+      radial-gradient(600px 300px at 50% 110%, rgba(34,211,238,.09), transparent 70%),
+      #080814;
+    cursor: crosshair;
+  }
+  .target {
+    position: absolute; width: 46px; height: 46px; border-radius: 50%;
+    background: radial-gradient(circle at 32% 30%, #fff, var(--cyan) 38%, var(--neon) 72%);
+    box-shadow: 0 0 22px rgba(34,211,238,.75), 0 0 44px rgba(124,92,255,.55);
+    cursor: pointer; animation: pop .16s ease-out;
+  }
+  @keyframes pop { from { transform: scale(.35); opacity: .2; } to { transform: scale(1); opacity: 1; } }
+  #overlay {
+    position: absolute; inset: 0; display: grid; place-content: center; gap: 10px; text-align: center;
+    background: rgba(6,6,14,.72); backdrop-filter: blur(3px); font-size: 15px; color: var(--muted);
+  }
+  #overlay.hidden { display: none; }
+  #overlay strong { color: var(--text); font-size: 22px; letter-spacing: .06em; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 9px 8px; text-align: left; }
+  th { color: var(--muted); font-weight: 600; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
+  tbody tr { border-top: 1px solid rgba(120,90,255,.14); }
+  td.score { text-align: right; font-variant-numeric: tabular-nums; color: var(--cyan); font-weight: 700; }
+  .empty { color: var(--muted); font-size: 14px; padding: 12px 0; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 10px; line-height: 1.5; }
+  .tag {
+    display: inline-block; padding: 3px 9px; border-radius: 8px; font-size: 11px;
+    border: 1px solid var(--line); color: var(--muted);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Neon Rush</h1>
+    <div class="badge"><span class="dot"></span><span class="tag">демо · GitHub Pages</span></div>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Игра</h2>
+      <div class="hud">
+        <div class="pill">Время: <b id="time">20</b></div>
+        <div class="pill">Счёт: <b id="score">0</b></div>
+        <input type="text" id="name" maxlength="16" placeholder="Твоё имя">
+        <button id="start">Старт</button>
+      </div>
+      <div id="field">
+        <div id="overlay">
+          <strong>Жми цели</strong>
+          <span>20 секунд · чем больше попаданий, тем выше в таблице</span>
+        </div>
+      </div>
+      <div class="note" id="status">Введи имя и нажми «Старт». Результат сохранится в этом браузере.</div>
+    </section>
+
+    <section class="card">
+      <h2>Топ-20</h2>
+      <table>
+        <thead><tr><th>#</th><th>Игрок</th><th style="text-align:right">Счёт</th></tr></thead>
+        <tbody id="board"><tr><td colspan="3" class="empty">Пока пусто — будь первым.</td></tr></tbody>
+      </table>
+      <div class="note">
+        Это статическая демо-версия: таблица хранится локально в браузере.
+        Общий онлайн-лидерборд работает в версии на Cloudflare — он откроется после подключения домена.
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+(function () {
+  var KEY = "neon-rush-scores-v1";
+  var field = document.getElementById("field");
+  var overlay = document.getElementById("overlay");
+  var startBtn = document.getElementById("start");
+  var nameInput = document.getElementById("name");
+  var scoreEl = document.getElementById("score");
+  var timeEl = document.getElementById("time");
+  var statusEl = document.getElementById("status");
+  var boardEl = document.getElementById("board");
+
+  var score = 0, left = 20, running = false, tick = null, spawner = null, current = null, lock = false;
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function readScores() {
+    try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (e) { return []; }
+  }
+
+  function writeScores(rows) {
+    try { localStorage.setItem(KEY, JSON.stringify(rows.slice(0, 20))); } catch (e) {}
+  }
+
+  function loadBoard() {
+    var rows = readScores().sort(function (a, b) { return b.score - a.score; });
+    if (!rows.length) {
+      boardEl.innerHTML = '<tr><td colspan="3" class="empty">Пока пусто — будь первым.</td></tr>';
+      return;
+    }
+    boardEl.innerHTML = rows.map(function (row, i) {
+      return "<tr><td>" + (i + 1) + "</td><td>" + esc(row.name) + "</td><td class='score'>" + row.score + "</td></tr>";
+    }).join("");
+  }
+
+  function spawn() {
+    if (current) { current.remove(); current = null; }
+    var rect = field.getBoundingClientRect();
+    if (!rect.width) return;
+    var t = document.createElement("div");
+    t.className = "target";
+    t.style.left = (Math.random() * (rect.width - 54) + 4) + "px";
+    t.style.top = (Math.random() * (rect.height - 54) + 4) + "px";
+    t.addEventListener("mousedown", function (e) {
+      e.stopPropagation();
+      if (!running) return;
+      score += 1;
+      scoreEl.textContent = String(score);
+      t.remove();
+      current = null;
+      spawn();
+    });
+    field.appendChild(t);
+    current = t;
+    spawner = setTimeout(spawn, 780);
+  }
+
+  function finish() {
+    running = false;
+    clearInterval(tick);
+    clearTimeout(spawner);
+    if (current) { current.remove(); current = null; }
+    overlay.classList.remove("hidden");
+    var name = (nameInput.value || "").trim();
+    var rank = 0;
+    if (name) {
+      var rows = readScores();
+      rows.push({ name: name.slice(0, 16), score: score });
+      rows.sort(function (a, b) { return b.score - a.score; });
+      writeScores(rows);
+      for (var i = 0; i < rows.length; i++) {
+        if (rows[i].score === score) { rank = i + 1; break; }
+      }
+      loadBoard();
+      statusEl.textContent = "Сохранено локально. Место: " + rank + ".";
+      overlay.innerHTML = "<strong>" + score + " очков</strong><span>" + rank + "-е место</span>";
+    } else {
+      statusEl.textContent = "Счёт " + score + ". Имя не указано — результат не сохранён.";
+      overlay.innerHTML = "<strong>" + score + " очков</strong><span>Имя не указано</span>";
+    }
+    lock = false;
+    startBtn.disabled = false;
+  }
+
+  startBtn.addEventListener("click", function () {
+    if (running || lock) return;
+    score = 0; left = 20; running = true; lock = true;
+    startBtn.disabled = true;
+    overlay.classList.add("hidden");
+    scoreEl.textContent = "0";
+    timeEl.textContent = "20";
+    statusEl.textContent = "Играем!";
+    spawn();
+    tick = setInterval(function () {
+      left -= 1;
+      timeEl.textContent = String(Math.max(left, 0));
+      if (left <= 0) finish();
+    }, 1000);
+  });
+
+  loadBoard();
+})();
+</script>
+</body>
+</html>
